@@ -136,11 +136,21 @@ function extractDecklistFromPage() {
       return null;
     }
     
-    // Find the main decklist container - try multiple selectors
-    const decklistContainer = document.querySelector('article.decklist, article, .decklist-content, main');
+    // Find the entry-content div which contains the actual decklist
+    // (excludes breadcrumbs and other navigation)
+    const decklistContainer = document.querySelector('.entry-content, article .content, .decklist-content');
     
     if (!decklistContainer) {
       console.error('Could not find decklist container');
+      // Fallback to article if entry-content not found
+      const article = document.querySelector('article');
+      if (article) {
+        console.log('Using article as fallback');
+        const text = article.innerText || article.textContent;
+        console.log('Extracted text length:', text.length);
+        console.log('First 500 characters:', text.substring(0, 500));
+        return text.trim();
+      }
       return null;
     }
     
