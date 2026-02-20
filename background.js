@@ -28,10 +28,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 async function handleLinkClick(url) {
   try {
-    // Open the decklist page in a new tab (inactive)
+    // Open the decklist page in a new tab (visible for debugging)
     const decklistTab = await chrome.tabs.create({
       url: url,
-      active: false
+      active: true  // Make tab visible so user can see console logs
     });
     
     // Wait for the page to load
@@ -49,11 +49,24 @@ async function handleLinkClick(url) {
           const decklistText = results[0].result;
           
           if (!decklistText) {
-            throw new Error('Could not extract decklist from page');
+            // Keep tab open for debugging
+            console.error('Extraction returned null - check the page console for details');
+            chrome.notifications.create({
+              type: 'basic',
+              iconUrl: chrome.runtime.getURL('icons/icon48.png'),
+              title: 'FAB to Fabrary',
+              message: 'Could not extract decklist. Check console for details.'
+            });
+            // Don't close the tab so user can see the console logs
+            return;
           }
           
-          // Close the temporary tab
-          chrome.tabs.remove(decklistTab.id);
+          console.log('Successfully extracted decklist:', decklistText.substring(0, 200));
+          
+          // Close the temporary tab after a short delay (so console logs are visible)
+          setTimeout(() => {
+            chrome.tabs.remove(decklistTab.id);
+          }, 500);
           
           // Open Fabrary and send data
           openFabraryAndFill(decklistText);
