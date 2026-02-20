@@ -28,15 +28,47 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 async function handleLinkClick(url) {
   try {
-    // Fetch the decklist page
-    const response = await fetch(url);
-    const html = await response.text();
+    // Open the decklist page in a new tab (inactive)
+    const decklistTab = await chrome.tabs.create({
+      url: url,
+      active: false
+    });
     
-    // Extract decklist data
-    const decklistText = extractDecklistFromHTML(html);
-    
-    // Open Fabrary and send data
-    openFabraryAndFill(decklistText);
+    // Wait for the page to load
+    chrome.tabs.onUpdated.addListener(async function listener(tabId, info) {
+      if (tabId === decklistTab.id && info.status === 'complete') {
+        chrome.tabs.onUpdated.removeListener(listener);
+        
+        try {
+          // Extract decklist data from the loaded page
+          const results = await chrome.scripting.executeScript({
+            target: { tabId: decklistTab.id },
+            func: extractDecklistFromPage
+          });
+          
+          const decklistText = results[0].result;
+          
+          if (!decklistText) {
+            throw new Error('Could not extract decklist from page');
+          }
+          
+          // Close the temporary tab
+          chrome.tabs.remove(decklistTab.id);
+          
+          // Open Fabrary and send data
+          openFabraryAndFill(decklistText);
+        } catch (error) {
+          console.error('Error extracting decklist:', error);
+          chrome.tabs.remove(decklistTab.id);
+          chrome.notifications.create({
+            type: 'basic',
+            iconUrl: 'icons/icon48.png',
+            title: 'FAB to Fabrary',
+            message: 'Failed to extract decklist. Please try again.'
+          });
+        }
+      }
+    });
   } catch (error) {
     console.error('Error processing decklist link:', error);
     chrome.notifications.create({
@@ -73,63 +105,6 @@ async function handlePageClick(tab) {
       message: 'Failed to extract decklist. Please try again.'
     });
   }
-}
-
-function extractDecklistFromHTML(html) {
-  // Parse HTML
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(html, 'text/html');
-  
-  // Extract deck title (Player Name - Hero - Event Name)
-  const deckTitle = extractDeckTitle(doc);
-  
-  // Find og:description meta tag containing card data
-  const metaTag = doc.querySelector('meta[property="og:description"]');
-  if (!metaTag) {
-    throw new Error('Decklist meta tag not found');
-  }
-  
-  // Get content and decode HTML entities
-  let content = metaTag.getAttribute('content');
-  content = decodeHTMLEntities(content);
-  
-  // Additional manual replacements for common entities
-  content = content.replace(/&#8220;/g, '"').replace(/&#8221;/g, '"');
-  content = content.replace(/&#8211;/g, '-').replace(/&#8212;/g, '-');
-  content = content.replace(/&quot;/g, '"');
-  
-  // Parse JSON
-  const data = JSON.parse(content);
-  
-  // Format for Fabrary (includes header line)
-  return formatDecklistForFabrary(data, deckTitle);
-}
-
-function extractDeckTitle(doc) {
-  // Try to find the H2 header (most reliable)
-  const h2 = doc.querySelector('.player-info h2, article h2, h2');
-  if (h2 && h2.textContent) {
-    return h2.textContent.trim();
-  }
-  
-  // Fallback to title tag
-  const titleTag = doc.querySelector('title');
-  if (titleTag) {
-    // Remove " - Flesh and Blood TCG" suffix
-    return titleTag.textContent
-      .replace(/ - Flesh and Blood TCG$/, '')
-      .trim();
-  }
-  
-  // Last resort: og:title meta tag
-  const ogTitle = doc.querySelector('meta[property="og:title"]');
-  if (ogTitle) {
-    return ogTitle.getAttribute('content')
-      .replace(/ - Flesh and Blood TCG$/, '')
-      .trim();
-  }
-  
-  throw new Error('Could not extract deck title');
 }
 
 function extractDecklistFromPage() {
@@ -215,42 +190,6 @@ function extractDecklistFromPage() {
     console.error('Error in extractDecklistFromPage:', error);
     return null;
   }
-}
-
-function decodeHTMLEntities(text) {
-  const textarea = document.createElement('textarea');
-  textarea.innerHTML = text;
-  return textarea.value;
-}
-
-function formatDecklistForFabrary(data, deckTitle) {
-  const lines = [];
-  
-  // First line MUST be the deck header
-  const headerLine = deckTitle.replace(/–/g, '-').replace(/&#8211;/g, '-');
-  lines.push(headerLine);
-  
-  if (data.equipment) {
-    data.equipment.forEach(card => {
-      const parts = card.display_string.split(' x ');
-      const quantity = parts[0];
-      const name = parts.slice(1).join(' x ');
-      lines.push(`${quantity} ${name}`);
-    });
-  }
-  
-  ['pitch1', 'pitch2', 'pitch3'].forEach(section => {
-    if (data[section]) {
-      data[section].forEach(card => {
-        const parts = card.display_string.split(' x ');
-        const quantity = parts[0];
-        const name = parts.slice(1).join(' x ');
-        lines.push(`${quantity} ${name}`);
-      });
-    }
-  });
-  
-  return lines.join('\n');
 }
 
 async function openFabraryAndFill(decklistText) {
