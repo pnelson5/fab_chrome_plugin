@@ -93,6 +93,11 @@ function extractDecklistFromHTML(html) {
   let content = metaTag.getAttribute('content');
   content = decodeHTMLEntities(content);
   
+  // Additional manual replacements for common entities
+  content = content.replace(/&#8220;/g, '"').replace(/&#8221;/g, '"');
+  content = content.replace(/&#8211;/g, '-').replace(/&#8212;/g, '-');
+  content = content.replace(/&quot;/g, '"');
+  
   // Parse JSON
   const data = JSON.parse(content);
   
@@ -130,71 +135,86 @@ function extractDeckTitle(doc) {
 function extractDecklistFromPage() {
   // This function runs in the page context
   
-  // Extract deck title first
-  let deckTitle = '';
-  const h2 = document.querySelector('.player-info h2, article h2, h2');
-  if (h2 && h2.textContent) {
-    deckTitle = h2.textContent.trim();
-  } else {
-    // Fallback to title tag
-    const titleTag = document.querySelector('title');
-    if (titleTag) {
-      deckTitle = titleTag.textContent
-        .replace(/ - Flesh and Blood TCG$/, '')
-        .trim();
+  try {
+    // Extract deck title first
+    let deckTitle = '';
+    const h2 = document.querySelector('.player-info h2, article h2, h2');
+    if (h2 && h2.textContent) {
+      deckTitle = h2.textContent.trim();
+    } else {
+      // Fallback to title tag
+      const titleTag = document.querySelector('title');
+      if (titleTag) {
+        deckTitle = titleTag.textContent
+          .replace(/ - Flesh and Blood TCG$/, '')
+          .trim();
+      }
     }
-  }
-  
-  if (!deckTitle) {
-    return null;
-  }
-  
-  // Convert en-dashes to regular hyphens for Fabrary
-  deckTitle = deckTitle.replace(/–/g, '-').replace(/&#8211;/g, '-');
-  
-  // Extract card data
-  const metaTag = document.querySelector('meta[property="og:description"]');
-  if (!metaTag) {
-    return null;
-  }
-  
-  let content = metaTag.getAttribute('content');
-  
-  // Decode HTML entities
-  const textarea = document.createElement('textarea');
-  textarea.innerHTML = content;
-  content = textarea.value;
-  
-  // Parse JSON
-  const data = JSON.parse(content);
-  
-  // Format decklist with header
-  const lines = [];
-  
-  // Add header line (REQUIRED for Fabrary import)
-  lines.push(deckTitle);
-  
-  if (data.equipment) {
-    data.equipment.forEach(card => {
-      const parts = card.display_string.split(' x ');
-      const quantity = parts[0];
-      const name = parts.slice(1).join(' x ');
-      lines.push(`${quantity} ${name}`);
-    });
-  }
-  
-  ['pitch1', 'pitch2', 'pitch3'].forEach(section => {
-    if (data[section]) {
-      data[section].forEach(card => {
+    
+    if (!deckTitle) {
+      console.error('Could not extract deck title');
+      return null;
+    }
+    
+    // Convert en-dashes to regular hyphens for Fabrary
+    deckTitle = deckTitle.replace(/–/g, '-').replace(/&#8211;/g, '-');
+    
+    // Extract card data
+    const metaTag = document.querySelector('meta[property="og:description"]');
+    if (!metaTag) {
+      console.error('Meta tag not found');
+      return null;
+    }
+    
+    let content = metaTag.getAttribute('content');
+    console.log('Raw content:', content.substring(0, 100));
+    
+    // More robust HTML entity decoding
+    const textarea = document.createElement('textarea');
+    textarea.innerHTML = content;
+    content = textarea.value;
+    
+    // Additional manual replacements for common curly quotes
+    content = content.replace(/&#8220;/g, '"').replace(/&#8221;/g, '"');
+    content = content.replace(/&#8211;/g, '-').replace(/&#8212;/g, '-');
+    content = content.replace(/&quot;/g, '"');
+    
+    console.log('Decoded content:', content.substring(0, 100));
+    
+    // Parse JSON
+    const data = JSON.parse(content);
+    
+    // Format decklist with header
+    const lines = [];
+    
+    // Add header line (REQUIRED for Fabrary import)
+    lines.push(deckTitle);
+    
+    if (data.equipment) {
+      data.equipment.forEach(card => {
         const parts = card.display_string.split(' x ');
         const quantity = parts[0];
         const name = parts.slice(1).join(' x ');
         lines.push(`${quantity} ${name}`);
       });
     }
-  });
-  
-  return lines.join('\n');
+    
+    ['pitch1', 'pitch2', 'pitch3'].forEach(section => {
+      if (data[section]) {
+        data[section].forEach(card => {
+          const parts = card.display_string.split(' x ');
+          const quantity = parts[0];
+          const name = parts.slice(1).join(' x ');
+          lines.push(`${quantity} ${name}`);
+        });
+      }
+    });
+    
+    return lines.join('\n');
+  } catch (error) {
+    console.error('Error in extractDecklistFromPage:', error);
+    return null;
+  }
 }
 
 function decodeHTMLEntities(text) {
