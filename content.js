@@ -11,6 +11,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     waitForImportField().then(field => {
       console.log('Found import field:', field);
       fillImportField(field, message.decklistText);
+      
+      // Extract deck name from the first line and fill deck name field
+      const firstLine = message.decklistText.split('\n')[0].trim();
+      console.log('Deck name from first line:', firstLine);
+      fillDeckNameField(firstLine);
+      
       sendResponse({ success: true });
     }).catch(error => {
       console.error('Failed to find import field:', error);
@@ -91,4 +97,42 @@ function fillImportField(field, text) {
   // Focus the field to make it visible to user
   field.focus();
   console.log('Field focused');
+}
+
+function fillDeckNameField(deckName) {
+  console.log('Looking for deck name field...');
+  
+  // Wait a bit for the import to process and reveal the deck name field
+  setTimeout(() => {
+    // Try to find the deck name input field
+    const nameField = document.querySelector('input[placeholder*="name"]') ||
+                      document.querySelector('input[placeholder*="Name"]') ||
+                      document.querySelector('input[name="name"]') ||
+                      document.querySelector('input[id*="name"]') ||
+                      document.querySelector('input[type="text"]');
+    
+    if (!nameField) {
+      console.warn('Could not find deck name field');
+      return;
+    }
+    
+    console.log('Found deck name field:', nameField);
+    console.log('Setting deck name to:', deckName);
+    
+    // Set the value using React-compatible method
+    const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value'
+    ).set;
+    nativeInputValueSetter.call(nameField, deckName);
+    
+    // Trigger React events
+    const inputEvent = new Event('input', { bubbles: true });
+    nameField.dispatchEvent(inputEvent);
+    
+    const changeEvent = new Event('change', { bubbles: true });
+    nameField.dispatchEvent(changeEvent);
+    
+    console.log('Deck name field filled');
+  }, 2000); // Wait 2 seconds for the page to process the import
 }
