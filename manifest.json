@@ -1,0 +1,31 @@
+{
+  "name": "FAB to Fabrary",
+  "version": "1.0.0",
+  "manifest_version": 3,
+  "description": "Export FAB TCG decklists to Fabrary",
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting",
+    "tabs",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://fabtcg.com/*",
+    "https://fabrary.net/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://fabrary.net/decks*"],
+      "js": ["content.js"]
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
