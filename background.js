@@ -232,10 +232,10 @@ function extractDecklistFromPage() {
 }
 
 async function openFabraryAndFill(decklistText) {
-  // Open Fabrary import page
+  // Open Fabrary import page in background
   const tab = await chrome.tabs.create({
     url: 'https://fabrary.net/decks?tab=import',
-    active: true
+    active: false  // Don't switch to the new tab
   });
   
   // Wait for page to load and then send message
