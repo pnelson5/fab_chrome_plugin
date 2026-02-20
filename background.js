@@ -213,6 +213,12 @@ function extractDecklistFromPage() {
     
     decklistText = cleanedLines.join('\n').trim();
     
+    // Remove excessive blank lines (replace multiple consecutive blank lines with single blank line)
+    decklistText = decklistText.replace(/\n\n+/g, '\n');
+    
+    // Also remove any remaining multiple spaces
+    decklistText = decklistText.replace(/  +/g, ' ');
+    
     console.log('Extracted text length:', decklistText.length);
     console.log('First 500 characters:', decklistText.substring(0, 500));
     console.log('=== Extraction complete ===');
