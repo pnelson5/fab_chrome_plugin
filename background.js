@@ -136,35 +136,65 @@ function extractDecklistFromPage() {
       return null;
     }
     
-    // Find the entry-content div which contains the actual decklist
-    // (excludes breadcrumbs and other navigation)
-    const decklistContainer = document.querySelector('.entry-content, article .content, .decklist-content');
-    
-    if (!decklistContainer) {
-      console.error('Could not find decklist container');
-      // Fallback to article if entry-content not found
-      const article = document.querySelector('article');
-      if (article) {
-        console.log('Using article as fallback');
-        const text = article.innerText || article.textContent;
-        console.log('Extracted text length:', text.length);
-        console.log('First 500 characters:', text.substring(0, 500));
-        return text.trim();
-      }
+    // Clone the article to manipulate without affecting the page
+    const article = document.querySelector('article');
+    if (!article) {
+      console.error('Could not find article element');
       return null;
     }
     
-    console.log('Found decklist container:', decklistContainer);
+    const clone = article.cloneNode(true);
     
-    // Get all the text content from the decklist section
-    // This will include the title, metadata, section headers, and card lists
-    const decklistText = decklistContainer.innerText || decklistContainer.textContent;
+    // Remove breadcrumbs if present
+    const breadcrumbs = clone.querySelector('.breadcrumbs, nav, .navigation');
+    if (breadcrumbs) {
+      console.log('Removing breadcrumbs');
+      breadcrumbs.remove();
+    }
+    
+    // Remove any navigation elements
+    const navs = clone.querySelectorAll('nav, .nav, .breadcrumb');
+    navs.forEach(nav => nav.remove());
+    
+    console.log('Extracting text from cleaned article');
+    
+    // Get all the text content
+    let decklistText = clone.innerText || clone.textContent;
+    
+    // Clean up the text - remove duplicate title if present
+    const lines = decklistText.split('\n');
+    const cleanedLines = [];
+    let foundFirstTitle = false;
+    
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      
+      // Skip "Home Decklists" or similar breadcrumb text
+      if (line === 'Home Decklists' || line === 'Home' || line === 'Decklists') {
+        console.log('Skipping breadcrumb line:', line);
+        continue;
+      }
+      
+      // Check if this is the title line (contains player name – hero – event)
+      if (line.includes('–') && line.includes(' – ') && !foundFirstTitle) {
+        foundFirstTitle = true;
+        cleanedLines.push(line);
+      } else if (line.includes('–') && line.includes(' – ') && foundFirstTitle) {
+        // Skip duplicate title
+        console.log('Skipping duplicate title:', line);
+        continue;
+      } else {
+        cleanedLines.push(line);
+      }
+    }
+    
+    decklistText = cleanedLines.join('\n').trim();
     
     console.log('Extracted text length:', decklistText.length);
     console.log('First 500 characters:', decklistText.substring(0, 500));
     console.log('=== Extraction complete ===');
     
-    return decklistText.trim();
+    return decklistText;
   } catch (error) {
     console.error('Error in extractDecklistFromPage:', error);
     console.error('Error stack:', error.stack);
