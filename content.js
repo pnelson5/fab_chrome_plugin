@@ -1,10 +1,19 @@
 // Listen for decklist data from background script
+console.log('FAB to Fabrary content script loaded');
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  console.log('Content script received message:', message);
+  
   if (message.action === 'fillDecklist') {
+    console.log('Starting decklist fill process...');
+    console.log('Decklist text length:', message.decklistText?.length);
+    
     waitForImportField().then(field => {
+      console.log('Found import field:', field);
       fillImportField(field, message.decklistText);
       sendResponse({ success: true });
     }).catch(error => {
+      console.error('Failed to find import field:', error);
       sendResponse({ success: false, error: error.message });
     });
     return true; // Keep message channel open
@@ -16,17 +25,24 @@ function waitForImportField(maxAttempts = 20, interval = 500) {
     let attempts = 0;
     
     const checkForField = () => {
+      console.log(`Attempt ${attempts + 1}/${maxAttempts} to find import field...`);
+      
       // Try multiple selectors to find the import textarea
       const field = document.querySelector('textarea[placeholder*="import"]') ||
                     document.querySelector('textarea[placeholder*="Import"]') ||
                     document.querySelector('textarea[name="decklist"]') ||
                     document.querySelector('textarea[id*="import"]') ||
                     document.querySelector('textarea[id*="Import"]') ||
+                    document.querySelector('textarea') || // Try any textarea as last resort
                     document.querySelector('div[contenteditable="true"]');
       
+      console.log('All textareas on page:', document.querySelectorAll('textarea'));
+      
       if (field) {
+        console.log('Found field!', field);
         resolve(field);
       } else if (attempts >= maxAttempts) {
+        console.error('Import field not found after', maxAttempts, 'attempts');
         reject(new Error('Import field not found'));
       } else {
         attempts++;
@@ -39,11 +55,15 @@ function waitForImportField(maxAttempts = 20, interval = 500) {
 }
 
 function fillImportField(field, text) {
+  console.log('Filling field with text:', text.substring(0, 100));
+  
   // For React controlled components, we need to:
   // 1. Set the value
   // 2. Trigger React's onChange event
   
   if (field.tagName === 'TEXTAREA' || field.tagName === 'INPUT') {
+    console.log('Field is a', field.tagName);
+    
     // Set the native value
     const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
       window.HTMLTextAreaElement.prototype, 
@@ -51,10 +71,18 @@ function fillImportField(field, text) {
     ).set;
     nativeInputValueSetter.call(field, text);
     
+    console.log('Value set, current value:', field.value.substring(0, 100));
+    
     // Trigger React onChange
-    const event = new Event('input', { bubbles: true });
-    field.dispatchEvent(event);
+    const inputEvent = new Event('input', { bubbles: true });
+    field.dispatchEvent(inputEvent);
+    
+    const changeEvent = new Event('change', { bubbles: true });
+    field.dispatchEvent(changeEvent);
+    
+    console.log('Events dispatched');
   } else if (field.contentEditable === 'true') {
+    console.log('Field is contenteditable');
     // For contenteditable divs
     field.textContent = text;
     field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -62,4 +90,5 @@ function fillImportField(field, text) {
   
   // Focus the field to make it visible to user
   field.focus();
+  console.log('Field focused');
 }
