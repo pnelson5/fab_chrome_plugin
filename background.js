@@ -28,10 +28,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 
 async function handleLinkClick(url) {
   try {
-    // Open the decklist page in a new tab (visible for debugging)
+    // Open the decklist page in a new tab (in background)
     const decklistTab = await chrome.tabs.create({
       url: url,
-      active: true  // Make tab visible so user can see console logs
+      active: false  // Don't switch to this tab
     });
     
     // Wait for the page to load
@@ -63,10 +63,8 @@ async function handleLinkClick(url) {
           
           console.log('Successfully extracted decklist:', decklistText.substring(0, 200));
           
-          // Close the temporary tab after a short delay (so console logs are visible)
-          setTimeout(() => {
-            chrome.tabs.remove(decklistTab.id);
-          }, 500);
+          // Close the temporary tab immediately
+          chrome.tabs.remove(decklistTab.id);
           
           // Open Fabrary and send data
           openFabraryAndFill(decklistText);
