@@ -126,52 +126,6 @@ async function handlePageClick(tab) {
 function extractDecklistFromPage() {
   // This function runs in the page context
   
-  // Helper function for HTML fallback extraction
-  function extractFromHTMLCardList(deckTitle) {
-    console.log('Using HTML fallback extraction method');
-    
-    const lines = [];
-    lines.push(deckTitle); // Header line
-    
-    // Find all card items in the decklist
-    const cardItems = document.querySelectorAll('.card-item, li[class*="card"]');
-    console.log('Found card items:', cardItems.length);
-    
-    if (cardItems.length === 0) {
-      console.error('No card items found in HTML');
-      return null;
-    }
-    
-    cardItems.forEach((item, index) => {
-      // Try to find card name and quantity
-      const cardNameEl = item.querySelector('.card-name, [class*="name"]');
-      if (cardNameEl) {
-        let text = cardNameEl.textContent.trim();
-        console.log(`Card ${index}:`, text);
-        
-        // Parse formats like "2x Card Name" or "2 x Card Name"
-        const match = text.match(/^(\d+)\s*x?\s*(.+)$/i);
-        if (match) {
-          const quantity = match[1];
-          const name = match[2].trim();
-          lines.push(`${quantity} ${name}`);
-        } else {
-          // If no quantity prefix, assume 1x
-          lines.push(`1 ${text}`);
-        }
-      }
-    });
-    
-    if (lines.length <= 1) {
-      console.error('No cards extracted from HTML');
-      return null;
-    }
-    
-    const result = lines.join('\n');
-    console.log('HTML extraction result:', result);
-    return result;
-  }
-  
   try {
     console.log('=== Starting extraction ===');
     console.log('Current URL:', window.location.href);
@@ -182,102 +136,25 @@ function extractDecklistFromPage() {
       return null;
     }
     
-    // Extract deck title first
-    let deckTitle = '';
-    const h2 = document.querySelector('.player-info h2, article h2, h2');
-    console.log('Found h2 element:', h2);
-    if (h2 && h2.textContent) {
-      deckTitle = h2.textContent.trim();
-      console.log('Extracted title from h2:', deckTitle);
-    } else {
-      // Fallback to title tag
-      const titleTag = document.querySelector('title');
-      console.log('Found title tag:', titleTag);
-      if (titleTag) {
-        deckTitle = titleTag.textContent
-          .replace(/ - Flesh and Blood TCG$/, '')
-          .trim();
-        console.log('Extracted title from title tag:', deckTitle);
-      }
-    }
+    // Find the main decklist container - try multiple selectors
+    const decklistContainer = document.querySelector('article.decklist, article, .decklist-content, main');
     
-    if (!deckTitle) {
-      console.error('Could not extract deck title');
+    if (!decklistContainer) {
+      console.error('Could not find decklist container');
       return null;
     }
     
-    // Convert en-dashes to regular hyphens for Fabrary
-    deckTitle = deckTitle.replace(/–/g, '-').replace(/&#8211;/g, '-');
-    console.log('Final deck title:', deckTitle);
+    console.log('Found decklist container:', decklistContainer);
     
-    // Extract card data
-    const metaTag = document.querySelector('meta[property="og:description"]');
-    console.log('Found meta tag:', metaTag);
-    if (!metaTag) {
-      console.error('Meta tag not found');
-      console.log('All meta tags:', document.querySelectorAll('meta'));
-      return null;
-    }
+    // Get all the text content from the decklist section
+    // This will include the title, metadata, section headers, and card lists
+    const decklistText = decklistContainer.innerText || decklistContainer.textContent;
     
-    let content = metaTag.getAttribute('content');
-    console.log('Raw content length:', content.length);
-    console.log('Raw content preview:', content.substring(0, 200));
-    
-    // More robust HTML entity decoding
-    const textarea = document.createElement('textarea');
-    textarea.innerHTML = content;
-    content = textarea.value;
-    
-    // Additional manual replacements for common curly quotes
-    content = content.replace(/&#8220;/g, '"').replace(/&#8221;/g, '"');
-    content = content.replace(/&#8211;/g, '-').replace(/&#8212;/g, '-');
-    content = content.replace(/&quot;/g, '"');
-    
-    console.log('Decoded content preview:', content.substring(0, 200));
-    
-    // Try to parse JSON
-    let data;
-    try {
-      data = JSON.parse(content);
-      console.log('Parsed JSON data:', data);
-    } catch (jsonError) {
-      console.warn('JSON parsing failed, trying fallback HTML extraction:', jsonError);
-      // Fallback: extract from HTML card list
-      return extractFromHTMLCardList(deckTitle);
-    }
-    
-    // Format decklist with header
-    const lines = [];
-    
-    // Add header line (REQUIRED for Fabrary import)
-    lines.push(deckTitle);
-    
-    if (data.equipment) {
-      data.equipment.forEach(card => {
-        const parts = card.display_string.split(' x ');
-        const quantity = parts[0];
-        const name = parts.slice(1).join(' x ');
-        lines.push(`${quantity} ${name}`);
-      });
-    }
-    
-    ['pitch1', 'pitch2', 'pitch3'].forEach(section => {
-      if (data[section]) {
-        data[section].forEach(card => {
-          const parts = card.display_string.split(' x ');
-          const quantity = parts[0];
-          const name = parts.slice(1).join(' x ');
-          lines.push(`${quantity} ${name}`);
-        });
-      }
-    });
-    
-    const result = lines.join('\n');
-    console.log('Final decklist:');
-    console.log(result);
+    console.log('Extracted text length:', decklistText.length);
+    console.log('First 500 characters:', decklistText.substring(0, 500));
     console.log('=== Extraction complete ===');
     
-    return result;
+    return decklistText.trim();
   } catch (error) {
     console.error('Error in extractDecklistFromPage:', error);
     console.error('Error stack:', error.stack);
