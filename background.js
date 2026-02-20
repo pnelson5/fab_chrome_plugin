@@ -161,10 +161,12 @@ function extractDecklistFromPage() {
     // Get all the text content
     let decklistText = clone.innerText || clone.textContent;
     
-    // Clean up the text - remove duplicate title if present
+    // Clean up the text - remove duplicate sections
     const lines = decklistText.split('\n');
     const cleanedLines = [];
     let foundFirstTitle = false;
+    let foundFirstEquipment = false;
+    let foundSecondEquipment = false;
     
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
@@ -179,13 +181,34 @@ function extractDecklistFromPage() {
       if (line.includes('–') && line.includes(' – ') && !foundFirstTitle) {
         foundFirstTitle = true;
         cleanedLines.push(line);
+        continue;
       } else if (line.includes('–') && line.includes(' – ') && foundFirstTitle) {
         // Skip duplicate title
         console.log('Skipping duplicate title:', line);
         continue;
-      } else {
-        cleanedLines.push(line);
       }
+      
+      // Detect duplicate card list sections
+      // The page often has the card list twice (desktop/mobile versions)
+      if (line.includes('Hero / Weapon / Equipment')) {
+        if (!foundFirstEquipment) {
+          foundFirstEquipment = true;
+          cleanedLines.push(line);
+          continue;
+        } else if (!foundSecondEquipment) {
+          // Found the second equipment section - stop here
+          console.log('Found duplicate card list, stopping extraction');
+          foundSecondEquipment = true;
+          break;
+        }
+      }
+      
+      // If we found the second equipment section, stop adding lines
+      if (foundSecondEquipment) {
+        break;
+      }
+      
+      cleanedLines.push(line);
     }
     
     decklistText = cleanedLines.join('\n').trim();
