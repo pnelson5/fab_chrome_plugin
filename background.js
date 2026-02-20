@@ -176,9 +176,16 @@ function extractDecklistFromPage() {
     
     console.log('Decoded content preview:', content.substring(0, 200));
     
-    // Parse JSON
-    const data = JSON.parse(content);
-    console.log('Parsed JSON data:', data);
+    // Try to parse JSON
+    let data;
+    try {
+      data = JSON.parse(content);
+      console.log('Parsed JSON data:', data);
+    } catch (jsonError) {
+      console.warn('JSON parsing failed, trying fallback HTML extraction:', jsonError);
+      // Fallback: extract from HTML card list
+      return extractFromHTMLCardList(deckTitle);
+    }
     
     // Format decklist with header
     const lines = [];
@@ -217,6 +224,52 @@ function extractDecklistFromPage() {
     console.error('Error stack:', error.stack);
     return null;
   }
+}
+
+function extractFromHTMLCardList(deckTitle) {
+  // Fallback method: extract cards from the HTML list structure
+  console.log('Using HTML fallback extraction method');
+  
+  const lines = [];
+  lines.push(deckTitle); // Header line
+  
+  // Find all card items in the decklist
+  const cardItems = document.querySelectorAll('.card-item, li[class*="card"]');
+  console.log('Found card items:', cardItems.length);
+  
+  if (cardItems.length === 0) {
+    console.error('No card items found in HTML');
+    return null;
+  }
+  
+  cardItems.forEach((item, index) => {
+    // Try to find card name and quantity
+    const cardNameEl = item.querySelector('.card-name, [class*="name"]');
+    if (cardNameEl) {
+      let text = cardNameEl.textContent.trim();
+      console.log(`Card ${index}:`, text);
+      
+      // Parse formats like "2x Card Name" or "2 x Card Name"
+      const match = text.match(/^(\d+)\s*x?\s*(.+)$/i);
+      if (match) {
+        const quantity = match[1];
+        const name = match[2].trim();
+        lines.push(`${quantity} ${name}`);
+      } else {
+        // If no quantity prefix, assume 1x
+        lines.push(`1 ${text}`);
+      }
+    }
+  });
+  
+  if (lines.length <= 1) {
+    console.error('No cards extracted from HTML');
+    return null;
+  }
+  
+  const result = lines.join('\n');
+  console.log('HTML extraction result:', result);
+  return result;
 }
 
 async function openFabraryAndFill(decklistText) {
