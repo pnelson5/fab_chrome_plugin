@@ -62,7 +62,7 @@ async function handleLinkClick(url) {
           chrome.tabs.remove(decklistTab.id);
           chrome.notifications.create({
             type: 'basic',
-            iconUrl: 'icons/icon48.png',
+            iconUrl: chrome.runtime.getURL('icons/icon48.png'),
             title: 'FAB to Fabrary',
             message: 'Failed to extract decklist. Please try again.'
           });
@@ -88,11 +88,27 @@ async function handlePageClick(tab) {
       func: extractDecklistFromPage
     });
     
+    console.log('Script execution results:', results);
     const decklistText = results[0].result;
+    console.log('Extracted decklist text:', decklistText);
     
     if (!decklistText) {
-      throw new Error('Could not extract decklist from page');
+      throw new Error('Could not extract decklist from page - result was null or empty');
     }
+    
+    // Open Fabrary and send data
+    openFabraryAndFill(decklistText);
+  } catch (error) {
+    console.error('Error processing decklist page:', error);
+    console.error('Error stack:', error.stack);
+    chrome.notifications.create({
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icons/icon48.png'),
+      title: 'FAB to Fabrary',
+      message: 'Failed to extract decklist. Please try again.'
+    });
+  }
+}
     
     // Open Fabrary and send data
     openFabraryAndFill(decklistText);
@@ -111,18 +127,31 @@ function extractDecklistFromPage() {
   // This function runs in the page context
   
   try {
+    console.log('=== Starting extraction ===');
+    console.log('Current URL:', window.location.href);
+    
+    // Check if we're on the right kind of page
+    if (!window.location.href.includes('fabtcg.com/decklists/')) {
+      console.error('Not on a fabtcg.com decklist page');
+      return null;
+    }
+    
     // Extract deck title first
     let deckTitle = '';
     const h2 = document.querySelector('.player-info h2, article h2, h2');
+    console.log('Found h2 element:', h2);
     if (h2 && h2.textContent) {
       deckTitle = h2.textContent.trim();
+      console.log('Extracted title from h2:', deckTitle);
     } else {
       // Fallback to title tag
       const titleTag = document.querySelector('title');
+      console.log('Found title tag:', titleTag);
       if (titleTag) {
         deckTitle = titleTag.textContent
           .replace(/ - Flesh and Blood TCG$/, '')
           .trim();
+        console.log('Extracted title from title tag:', deckTitle);
       }
     }
     
@@ -133,16 +162,20 @@ function extractDecklistFromPage() {
     
     // Convert en-dashes to regular hyphens for Fabrary
     deckTitle = deckTitle.replace(/–/g, '-').replace(/&#8211;/g, '-');
+    console.log('Final deck title:', deckTitle);
     
     // Extract card data
     const metaTag = document.querySelector('meta[property="og:description"]');
+    console.log('Found meta tag:', metaTag);
     if (!metaTag) {
       console.error('Meta tag not found');
+      console.log('All meta tags:', document.querySelectorAll('meta'));
       return null;
     }
     
     let content = metaTag.getAttribute('content');
-    console.log('Raw content:', content.substring(0, 100));
+    console.log('Raw content length:', content.length);
+    console.log('Raw content preview:', content.substring(0, 200));
     
     // More robust HTML entity decoding
     const textarea = document.createElement('textarea');
@@ -154,10 +187,11 @@ function extractDecklistFromPage() {
     content = content.replace(/&#8211;/g, '-').replace(/&#8212;/g, '-');
     content = content.replace(/&quot;/g, '"');
     
-    console.log('Decoded content:', content.substring(0, 100));
+    console.log('Decoded content preview:', content.substring(0, 200));
     
     // Parse JSON
     const data = JSON.parse(content);
+    console.log('Parsed JSON data:', data);
     
     // Format decklist with header
     const lines = [];
@@ -185,9 +219,15 @@ function extractDecklistFromPage() {
       }
     });
     
-    return lines.join('\n');
+    const result = lines.join('\n');
+    console.log('Final decklist:');
+    console.log(result);
+    console.log('=== Extraction complete ===');
+    
+    return result;
   } catch (error) {
     console.error('Error in extractDecklistFromPage:', error);
+    console.error('Error stack:', error.stack);
     return null;
   }
 }
