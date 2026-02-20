@@ -109,19 +109,6 @@ async function handlePageClick(tab) {
     });
   }
 }
-    
-    // Open Fabrary and send data
-    openFabraryAndFill(decklistText);
-  } catch (error) {
-    console.error('Error processing decklist page:', error);
-    chrome.notifications.create({
-      type: 'basic',
-      iconUrl: 'icons/icon48.png',
-      title: 'FAB to Fabrary',
-      message: 'Failed to extract decklist. Please try again.'
-    });
-  }
-}
 
 function extractDecklistFromPage() {
   // This function runs in the page context
