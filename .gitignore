@@ -25,6 +25,7 @@ Temporary Items
 # Editor directories and files
 .vscode/
 .idea/
+.claude/
 *.swp
 *.swo
 *~
@@ -33,3 +34,9 @@ Temporary Items
 *.pem
 *.crx
 *.zip
+
+# Build output
+dist/
+
+# Dependencies
+node_modules/

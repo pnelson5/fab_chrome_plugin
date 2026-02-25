@@ -3,23 +3,15 @@
   "version": "1.0.0",
   "manifest_version": 3,
   "description": "Export FAB TCG decklists to Fabrary",
-  "permissions": [
-    "contextMenus",
-    "activeTab",
-    "scripting",
-    "tabs",
-    "notifications"
-  ],
-  "host_permissions": [
-    "https://fabtcg.com/*",
-    "https://fabrary.net/*"
-  ],
+  "permissions": ["contextMenus", "scripting", "tabs", "notifications"],
+  "host_permissions": ["https://fabtcg.com/*", "https://fabrary.net/*"],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "content_scripts": [
     {
-      "matches": ["https://fabrary.net/decks*"],
+      "matches": ["https://fabrary.net/decks?tab=import*"],
       "js": ["content.js"]
     }
   ],

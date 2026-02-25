@@ -1,0 +1,20 @@
+{
+  "name": "fab_chrome_plugin",
+  "private": true,
+  "scripts": {
+    "build": "bun build src/background.ts src/content.ts --outdir dist/ --target browser && cp -r public/* dist/",
+    "dev": "bun build src/background.ts src/content.ts --outdir dist/ --target browser --watch",
+    "test": "bun test",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.3",
+    "@types/bun": "latest",
+    "@types/chrome": "^0.1.36"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

@@ -1,113 +1,93 @@
 # FAB to Fabrary Chrome Extension
 
-A Chrome extension that enables users to easily export decklists from fabtcg.com and import them into fabrary.net's deck import tool.
+A Chrome extension that exports decklists from fabtcg.com and imports them into fabrary.net.
 
 ## Features
 
 - Right-click on any decklist link on fabtcg.com to send it to Fabrary
 - Right-click anywhere on a decklist page to send the current decklist to Fabrary
-- Automatically extracts decklist data and formats it for Fabrary import
-- Opens Fabrary in a new tab and auto-fills the import form
+- Automatically extracts and cleans decklist data into Fabrary's "Import to GEM" format
+- Opens Fabrary in a background tab and auto-fills the import form and deck name
 
 ## Installation
 
-### Installing the Extension (Developer Mode)
-
-1. Clone or download this repository
-2. Open Chrome and navigate to `chrome://extensions/`
-3. Enable "Developer mode" using the toggle in the top-right corner
-4. Click "Load unpacked"
-5. Select the directory containing this extension
-6. The extension should now be installed and active
+1. Clone this repository
+2. Run `bun install` then `bun run build`
+3. Open Chrome and navigate to `chrome://extensions/`
+4. Enable "Developer mode" using the toggle in the top-right corner
+5. Click "Load unpacked" and select the `dist/` directory
+6. The extension is now installed and active
 
 ## Usage
 
-### Option 1: Right-Click on Decklist Link
+### Option 1: Right-Click on a Decklist Link
 
 1. Visit https://fabtcg.com/decklists/
-2. Find a decklist you want to import
-3. Right-click on the decklist link
-4. Select "Send to Fabrary" from the context menu
-5. A new tab will open with Fabrary's import page and the decklist will be auto-filled
+2. Right-click on a decklist link
+3. Select "Send to Fabrary" from the context menu
 
-### Option 2: Right-Click on Decklist Page
+### Option 2: Right-Click on a Decklist Page
 
-1. Visit a specific decklist page (e.g., https://fabtcg.com/decklists/ryan-brown-kano-sunday-9am-showdown/)
+1. Navigate to a specific decklist page (e.g., `https://fabtcg.com/decklists/some-deck/`)
 2. Right-click anywhere on the page
 3. Select "Send to Fabrary" from the context menu
-4. A new tab will open with Fabrary's import page and the decklist will be auto-filled
+
+In both cases, Fabrary's import page opens in a new background tab with the decklist pre-filled.
 
 ## How It Works
 
-1. **Data Extraction**: The extension extracts decklist data from the `og:description` meta tag on fabtcg.com, which contains the card list in JSON format
-2. **Format Conversion**: The data is converted to Fabrary's expected format (Player Name - Hero - Event Name followed by the card list)
-3. **Auto-Fill**: The formatted decklist is sent to Fabrary's import page and automatically filled into the import field
+1. **Extraction**: The extension reads the `article` element text from the fabtcg.com decklist page
+2. **Parsing**: It finds the "Import to GEM" section and parses out the title, event, format, hero, and card list
+3. **Serialization**: The data is serialized into the clean format Fabrary expects
+4. **Auto-Fill**: The formatted decklist is sent to Fabrary's import page and filled into the import field, with the deck name pre-populated from the title
+
+## Development
+
+Built with TypeScript and Bun.
+
+```sh
+bun install        # install dependencies
+bun run build      # build to dist/
+bun run dev        # build in watch mode
+bun test           # run tests
+bun run check      # lint + format check
+```
+
+After building, reload the extension at `chrome://extensions/` to pick up changes.
 
 ## Technical Details
 
 - **Manifest Version**: 3
-- **Permissions**: contextMenus, activeTab, scripting, tabs, notifications
-- **Host Permissions**: fabtcg.com, fabrary.net
+- **Permissions**: `contextMenus`, `scripting`, `tabs`, `notifications`
+- **Host Permissions**: `fabtcg.com`, `fabrary.net`
 
 ## File Structure
 
 ```
 fab_chrome_plugin/
-├── manifest.json       # Extension configuration
-├── background.js       # Service worker for context menus and data extraction
-├── content.js          # Content script for auto-filling Fabrary import form
-├── icons/              # Extension icons
-│   ├── icon16.png
-│   ├── icon48.png
-│   └── icon128.png
-├── SPEC.md            # Detailed specification
-└── README.md          # This file
+├── src/
+│   ├── background.ts          # Service worker: context menus, extraction, tab management
+│   ├── content.ts             # Content script: auto-fills Fabrary import form
+│   ├── cleanDecklist.ts       # Decklist parsing and serialization
+│   └── cleanDecklist.test.ts  # Unit tests
+├── public/
+│   ├── manifest.json          # Extension configuration
+│   └── icons/                 # Extension icons
+├── dist/                      # Build output (load this in Chrome)
+├── package.json
+└── tsconfig.json
 ```
-
-## Browser Compatibility
-
-This extension is compatible with:
-- Google Chrome
-- Microsoft Edge (Chromium-based)
-- Brave
-- Opera
-- Other Chromium-based browsers
 
 ## Error Handling
 
-The extension includes error handling for:
-- Missing or malformed decklist data
-- Network errors when fetching decklist pages
-- Import field not found on Fabrary
-- Page structure changes
-
-If an error occurs, you'll see a notification with details about the issue.
-
-## Future Enhancements
-
-Potential future features include:
-- Add button directly on fabtcg.com decklist pages
-- Support for batch importing multiple decklists
-- Option to save decklists locally before importing
-- Support for other deck building sites
-
-## Development
-
-To modify the extension:
-
-1. Make your changes to the source files
-2. Go to `chrome://extensions/`
-3. Click the refresh icon on the extension card
-4. Test your changes
+If extraction fails, a browser notification will appear with details. Common causes:
+- The page structure on fabtcg.com has changed
+- The decklist page did not finish loading
 
 ## License
 
-This project is provided as-is for personal use.
+MIT
 
 ## Support
 
 If you encounter any issues or have suggestions, please open an issue in the repository.
-
-## Note on Icons
-
-The current icons are placeholder images. For a production version, replace the PNG files in the `icons/` directory with proper extension icons that represent the FAB to Fabrary functionality.
