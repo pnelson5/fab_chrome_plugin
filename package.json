@@ -7,7 +7,8 @@
     "test": "bun test",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome check ."
+    "check": "biome check .",
+    "zip": "bun scripts/zip.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.3",
