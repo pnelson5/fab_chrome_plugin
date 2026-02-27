@@ -6,7 +6,7 @@
  */
 
 import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 // Read version from manifest so the zip name stays in sync
 const manifest = await Bun.file('public/manifest.json').json();
@@ -41,15 +41,21 @@ async function walk(dir: string): Promise<string[]> {
 
 const distFiles = await walk('dist');
 
-// Build the zip using the system `zip` command (available on macOS/Linux).
-// Paths are relative to dist/ so the zip contains no wrapper folder.
+// Paths must be relative to dist/ so the zip has no wrapper folder but
+// preserves subdirectory structure (e.g. icons/icon128.png).
+const relativeFiles = distFiles.map((f) => f.replace(/^dist\//, ''));
+
+// Resolve the output path to an absolute path before cd-ing into dist/
+const absOutFile = resolve(outFile);
+
 console.log(`Zipping ${distFiles.length} files → ${outFile}`);
-const zipArgs = ['-j', outFile, ...distFiles];
-const zip = Bun.spawnSync(['zip', ...zipArgs], { stdio: ['inherit', 'inherit', 'inherit'] });
+const zip = Bun.spawnSync(['zip', absOutFile, ...relativeFiles], {
+  cwd: 'dist',
+  stdio: ['inherit', 'inherit', 'inherit'],
+});
 if (zip.exitCode !== 0) {
   console.error('zip failed');
   process.exit(1);
 }
 
-// Also write a copy next to the script output for convenience
 console.log(`✓ Created ${outFile}`);
