@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "manifest_version": 3,
   "description": "Export FAB TCG decklists to Fabrary",
-  "permissions": ["contextMenus", "scripting", "tabs", "notifications"],
+  "permissions": ["contextMenus", "scripting", "notifications"],
   "host_permissions": ["https://fabtcg.com/*", "https://fabrary.net/*"],
   "background": {
     "service_worker": "background.js",
